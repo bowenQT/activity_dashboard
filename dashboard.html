@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>裂变活动数据看板</title>
+
+    <!-- External Libraries from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/dist/vis-network.min.css" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+
+        .file-upload {
+            display: inline-block;
+            position: relative;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        #csvFile {
+            position: absolute;
+            font-size: 100px;
+            opacity: 0;
+            right: 0;
+            top: 0;
+            cursor: pointer;
+        }
+
+        .file-upload-label {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+
+        .file-upload-label:hover {
+            transform: translateY(-2px);
+        }
+
+        #fileName {
+            display: block;
+            margin-top: 15px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .placeholder {
+            background: white;
+            padding: 60px;
+            border-radius: 15px;
+            text-align: center;
+            color: #999;
+            font-size: 1.2em;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .placeholder-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        #dashboard {
+            display: none;
+        }
+
+        .kpi-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .kpi-title {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .kpi-value {
+            color: #667eea;
+            font-size: 2.5em;
+            font-weight: bold;
+        }
+
+        .kpi-unit {
+            color: #999;
+            font-size: 0.5em;
+            margin-left: 5px;
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        .charts-section-row3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .chart-title {
+            color: #333;
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        canvas {
+            max-height: 400px;
+        }
+
+        .network-section {
+            margin-top: 30px;
+        }
+
+        .network-container {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        #viralNetwork {
+            width: 100%;
+            height: 700px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .network-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .network-btn {
+            padding: 10px 20px;
+            background: white;
+            border: 2px solid #667eea;
+            color: #667eea;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .network-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .network-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .case-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .case-btn {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: transform 0.2s;
+        }
+
+        .case-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.2em;
+            padding: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .charts-section-row3 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+
+            .kpi-section {
+                grid-template-columns: 1fr;
+            }
+
+            #viralNetwork {
+                height: 500px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 裂变活动数据看板</h1>
+            <p style="color: #666; margin-bottom: 20px;">Viral Campaign Dashboard</p>
+            <div class="file-upload">
+                <label class="file-upload-label">
+                    📁 选择 CSV 文件
+                    <input type="file" id="csvFile" accept=".csv">
+                </label>
+            </div>
+            <span id="fileName"></span>
+        </header>
+
+        <div id="placeholder" class="placeholder">
+            <div class="placeholder-icon">📊</div>
+            <p>请上传 CSV 文件以查看数据分析</p>
+            <p style="font-size: 0.9em; margin-top: 10px;">文件应包含：推广者、被邀请者、邀请类型、关联日期</p>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            ⏳ 正在处理数据...
+        </div>
+
+        <div id="dashboard">
+            <!-- KPI Cards Section -->
+            <div class="kpi-section">
+                <div class="kpi-card">
+                    <div class="kpi-title">总推广人数</div>
+                    <div class="kpi-value" id="totalPromoters">0<span class="kpi-unit">人</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">总拉新人数</div>
+                    <div class="kpi-value" id="totalInvited">0<span class="kpi-unit">人</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">核心裂变系数</div>
+                    <div class="kpi-value" id="kFactor">0.00</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">最大裂变层级</div>
+                    <div class="kpi-value" id="maxLayer">0<span class="kpi-unit">层</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">被邀请者转化率</div>
+                    <div class="kpi-value" id="conversionRate">0.00<span class="kpi-unit">%</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">裂变放大倍数</div>
+                    <div class="kpi-value" id="amplification">0.00<span class="kpi-unit">x</span></div>
+                </div>
+            </div>
+
+            <!-- Charts Section - Row 1 -->
+            <div class="charts-section">
+                <div class="chart-container">
+                    <div class="chart-title">📈 每日拉新趋势</div>
+                    <canvas id="dailyTrendChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">🏆 Top 10 超级传播者</div>
+                    <canvas id="topPromotersChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Charts Section - Row 2 -->
+            <div class="charts-section">
+                <div class="chart-container">
+                    <div class="chart-title">🎯 推广者邀请效率分层</div>
+                    <canvas id="efficiencyTiersChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">📊 不同邀请类型贡献度</div>
+                    <canvas id="invitationTypeChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Charts Section - Row 3 (New Hierarchy Charts) -->
+            <div class="charts-section-row3">
+                <div class="chart-container">
+                    <div class="chart-title">🔻 裂变层级漏斗图</div>
+                    <canvas id="hierarchyFunnelChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">📊 各层级平均邀请人数</div>
+                    <canvas id="layerInvitationChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">🔄 裂变转化率趋势</div>
+                    <canvas id="conversionTrendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Network Graph Section -->
+            <div class="network-section">
+                <div class="network-container">
+                    <div class="chart-title">🌐 裂变网络关系图</div>
+                    <div class="network-controls">
+                        <button class="network-btn active" onclick="filterNetwork('layer3')">只显示前3层</button>
+                        <button class="network-btn" onclick="filterNetwork('full')">显示完整网络</button>
+                        <button class="network-btn" onclick="filterNetwork('super')">只显示超级推广者</button>
+                        <button class="network-btn" onclick="resetNetwork()">重置视图</button>
+                    </div>
+                    <div id="viralNetwork"></div>
+                    <div class="case-controls">
+                        <button class="case-btn" onclick="highlightCase('deepest')">案例1：最深裂变路径</button>
+                        <button class="case-btn" onclick="highlightCase('superKOL')">案例2：超级KOL裂变</button>
+                        <button class="case-btn" onclick="highlightCase('highConversion')">案例3：高转化链条</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let charts = {};
+        let networkInstance = null;
+        let hierarchyData = null;
+        let fullNetworkData = null;
+        let rawData = null;
+
+        // File upload handler
+        document.getElementById('csvFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('fileName').textContent = `已选择: ${file.name}`;
+            document.getElementById('placeholder').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    rawData = results.data;
+                    processData(rawData);
+                    document.getElementById('loading').style.display = 'none';
+                },
+                error: function(error) {
+                    alert('文件解析错误: ' + error.message);
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('placeholder').style.display = 'block';
+                }
+            });
+        });
+
+        function processData(data) {
+            // Clean up old charts
+            Object.values(charts).forEach(chart => chart.destroy());
+            charts = {};
+
+            // Build hierarchy structure
+            hierarchyData = buildViralHierarchy(data);
+
+            // Calculate KPIs
+            const kpis = calculateKPIs(data, hierarchyData);
+            updateKPIs(kpis);
+
+            // Generate charts
+            generateDailyTrendChart(data);
+            generateTopPromotersChart(data);
+            generateEfficiencyTiersChart(data);
+            generateInvitationTypeChart(data);
+
+            // Generate new hierarchy charts
+            generateHierarchyFunnelChart(hierarchyData);
+            generateLayerInvitationChart(hierarchyData);
+            generateConversionTrendChart(hierarchyData);
+
+            // Generate network graph
+            generateViralNetworkGraph(data, hierarchyData);
+
+            // Show dashboard
+            document.getElementById('dashboard').style.display = 'block';
+        }
+
+        function buildViralHierarchy(data) {
+            // Build relationship maps
+            const inviterMap = {}; // user -> who invited them
+            const invitedMap = {}; // user -> who they invited
+            const allUsers = new Set();
+
+            data.forEach(row => {
+                const promoter = row['推广者'];
+                const invited = row['被邀请者'];
+
+                allUsers.add(promoter);
+                allUsers.add(invited);
+
+                if (!invitedMap[promoter]) {
+                    invitedMap[promoter] = new Set();
+                }
+                invitedMap[promoter].add(invited);
+
+                inviterMap[invited] = promoter;
+            });
+
+            // Calculate user layers using BFS
+            const userLayer = {};
+            const seedUsers = new Set();
+
+            // Find seed users (layer 0): users who invited others but were never invited
+            allUsers.forEach(user => {
+                if (!inviterMap[user] && invitedMap[user]) {
+                    seedUsers.add(user);
+                    userLayer[user] = 0;
+                }
+            });
+
+            // BFS to assign layers
+            const queue = Array.from(seedUsers);
+            while (queue.length > 0) {
+                const current = queue.shift();
+                const currentLayer = userLayer[current];
+
+                if (invitedMap[current]) {
+                    invitedMap[current].forEach(invited => {
+                        if (userLayer[invited] === undefined) {
+                            userLayer[invited] = currentLayer + 1;
+                            queue.push(invited);
+                        }
+                    });
+                }
+            }
+
+            // Group users by layer
+            const layerUsers = {};
+            let maxLayer = 0;
+
+            Object.keys(userLayer).forEach(user => {
+                const layer = userLayer[user];
+                if (!layerUsers[layer]) {
+                    layerUsers[layer] = [];
+                }
+                layerUsers[layer].push(user);
+                maxLayer = Math.max(maxLayer, layer);
+            });
+
+            // Calculate stats per layer
+            const layerStats = {};
+            for (let layer = 0; layer <= maxLayer; layer++) {
+                const users = layerUsers[layer] || [];
+                const invitationCounts = users.map(user =>
+                    invitedMap[user] ? invitedMap[user].size : 0
+                );
+
+                layerStats[layer] = {
+                    userCount: users.length,
+                    avgInvitations: invitationCounts.length > 0
+                        ? invitationCounts.reduce((a, b) => a + b, 0) / invitationCounts.length
+                        : 0,
+                    totalInvitations: invitationCounts.reduce((a, b) => a + b, 0)
+                };
+            }
+
+            return {
+                userLayer,
+                layerUsers,
+                layerStats,
+                maxLayer,
+                seedUsers,
+                inviterMap,
+                invitedMap
+            };
+        }
+
+        function calculateKPIs(data, hierarchy) {
+            const uniquePromoters = new Set(data.map(row => row['推广者']));
+            const uniqueInvited = new Set(data.map(row => row['被邀请者']));
+            const totalPromoters = uniquePromoters.size;
+            const totalInvited = uniqueInvited.size;
+
+            const kFactor = totalPromoters > 0 ? (totalInvited / totalPromoters) : 0;
+
+            // New KPIs
+            const maxLayer = hierarchy.maxLayer;
+
+            // Conversion rate: invited users who became promoters
+            const invitedWhoPromoted = [...uniqueInvited].filter(user => uniquePromoters.has(user)).length;
+            const conversionRate = totalInvited > 0 ? (invitedWhoPromoted / totalInvited) * 100 : 0;
+
+            // Amplification: total invited / seed users
+            const seedCount = hierarchy.seedUsers.size;
+            const amplification = seedCount > 0 ? (totalInvited / seedCount) : 0;
+
+            return {
+                totalPromoters,
+                totalInvited,
+                kFactor,
+                maxLayer,
+                conversionRate,
+                amplification
+            };
+        }
+
+        function updateKPIs(kpis) {
+            document.getElementById('totalPromoters').innerHTML =
+                `${kpis.totalPromoters.toLocaleString()}<span class="kpi-unit">人</span>`;
+            document.getElementById('totalInvited').innerHTML =
+                `${kpis.totalInvited.toLocaleString()}<span class="kpi-unit">人</span>`;
+            document.getElementById('kFactor').textContent = kpis.kFactor.toFixed(2);
+            document.getElementById('maxLayer').innerHTML =
+                `${kpis.maxLayer}<span class="kpi-unit">层</span>`;
+            document.getElementById('conversionRate').innerHTML =
+                `${kpis.conversionRate.toFixed(2)}<span class="kpi-unit">%</span>`;
+            document.getElementById('amplification').innerHTML =
+                `${kpis.amplification.toFixed(2)}<span class="kpi-unit">x</span>`;
+        }
+
+        function generateDailyTrendChart(data) {
+            const dailyData = {};
+            data.forEach(row => {
+                const date = row['关联日期'];
+                if (!dailyData[date]) {
+                    dailyData[date] = new Set();
+                }
+                dailyData[date].add(row['被邀请者']);
+            });
+
+            const sortedDates = Object.keys(dailyData).sort((a, b) => new Date(a) - new Date(b));
+            const chartData = sortedDates.map(date => dailyData[date].size);
+
+            const ctx = document.getElementById('dailyTrendChart').getContext('2d');
+            charts.dailyTrend = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [{
+                        label: '每日新增用户',
+                        data: chartData,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: true, position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        }
+
+        function generateTopPromotersChart(data) {
+            const promoterStats = {};
+            data.forEach(row => {
+                const promoter = row['推广者'];
+                const invited = row['被邀请者'];
+                if (!promoterStats[promoter]) {
+                    promoterStats[promoter] = new Set();
+                }
+                promoterStats[promoter].add(invited);
+            });
+
+            const promoterArray = Object.keys(promoterStats).map(promoter => ({
+                name: promoter,
+                count: promoterStats[promoter].size
+            }));
+
+            promoterArray.sort((a, b) => b.count - a.count);
+            const top10 = promoterArray.slice(0, 10);
+
+            const ctx = document.getElementById('topPromotersChart').getContext('2d');
+            charts.topPromoters = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(p => p.name),
+                    datasets: [{
+                        label: '拉新人数',
+                        data: top10.map(p => p.count),
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: '#667eea',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        }
+
+        function generateEfficiencyTiersChart(data) {
+            const promoterStats = {};
+            data.forEach(row => {
+                const promoter = row['推广者'];
+                const invited = row['被邀请者'];
+                if (!promoterStats[promoter]) {
+                    promoterStats[promoter] = new Set();
+                }
+                promoterStats[promoter].add(invited);
+            });
+
+            const tiers = {
+                '邀请 1 人': 0,
+                '邀请 2-5 人': 0,
+                '邀请 6-10 人': 0,
+                '邀请 >10 人': 0
+            };
+
+            Object.values(promoterStats).forEach(invitedSet => {
+                const count = invitedSet.size;
+                if (count === 1) tiers['邀请 1 人']++;
+                else if (count >= 2 && count <= 5) tiers['邀请 2-5 人']++;
+                else if (count >= 6 && count <= 10) tiers['邀请 6-10 人']++;
+                else if (count > 10) tiers['邀请 >10 人']++;
+            });
+
+            const ctx = document.getElementById('efficiencyTiersChart').getContext('2d');
+            charts.efficiencyTiers = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(tiers),
+                    datasets: [{
+                        data: Object.values(tiers),
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgb(255, 99, 132)',
+                            'rgb(54, 162, 235)',
+                            'rgb(255, 206, 86)',
+                            'rgb(75, 192, 192)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        function generateInvitationTypeChart(data) {
+            const typeStats = {};
+            data.forEach(row => {
+                const type = row['邀请类型'];
+                const invited = row['被邀请者'];
+                if (!typeStats[type]) {
+                    typeStats[type] = new Set();
+                }
+                typeStats[type].add(invited);
+            });
+
+            const types = Object.keys(typeStats);
+            const counts = types.map(type => typeStats[type].size);
+
+            const ctx = document.getElementById('invitationTypeChart').getContext('2d');
+            charts.invitationType = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: types,
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: [
+                            'rgba(102, 126, 234, 0.8)',
+                            'rgba(118, 75, 162, 0.8)',
+                            'rgba(255, 159, 64, 0.8)',
+                            'rgba(153, 102, 255, 0.8)',
+                            'rgba(255, 99, 132, 0.8)'
+                        ],
+                        borderColor: [
+                            '#667eea', '#764ba2', '#ff9f40', '#9966ff', '#ff6384'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        function generateHierarchyFunnelChart(hierarchy) {
+            const labels = [];
+            const counts = [];
+            const percentages = [];
+
+            for (let layer = 0; layer <= hierarchy.maxLayer; layer++) {
+                labels.push(`第${layer}层`);
+                const count = hierarchy.layerStats[layer].userCount;
+                counts.push(count);
+                percentages.push(count);
+            }
+
+            const ctx = document.getElementById('hierarchyFunnelChart').getContext('2d');
+            charts.hierarchyFunnel = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '用户数量',
+                        data: counts,
+                        backgroundColor: [
+                            'rgba(102, 126, 234, 0.8)',
+                            'rgba(100, 181, 246, 0.8)',
+                            'rgba(129, 199, 132, 0.8)',
+                            'rgba(255, 183, 77, 0.8)',
+                            'rgba(229, 115, 115, 0.8)'
+                        ],
+                        borderColor: [
+                            '#667eea', '#64b5f6', '#81c784', '#ffb74d', '#e57373'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const total = counts.reduce((a, b) => a + b, 0);
+                                    const percentage = ((context.parsed.y / total) * 100).toFixed(1);
+                                    return `${context.parsed.y}人 (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        }
+
+        function generateLayerInvitationChart(hierarchy) {
+            const labels = [];
+            const avgInvitations = [];
+
+            for (let layer = 0; layer <= hierarchy.maxLayer; layer++) {
+                // Skip layer 1 if avg is 0 (they don't invite anyone)
+                if (layer === 1) continue;
+                labels.push(`第${layer}层`);
+                avgInvitations.push(hierarchy.layerStats[layer].avgInvitations.toFixed(2));
+            }
+
+            const ctx = document.getElementById('layerInvitationChart').getContext('2d');
+            charts.layerInvitation = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '平均邀请人数',
+                        data: avgInvitations,
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        borderColor: '#667eea',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#667eea',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#667eea'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function generateConversionTrendChart(hierarchy) {
+            const labels = [];
+            const conversionRates = [];
+
+            for (let layer = 0; layer < hierarchy.maxLayer; layer++) {
+                const currentLayerUsers = hierarchy.layerStats[layer].userCount;
+                const nextLayerConverted = hierarchy.layerStats[layer + 1]
+                    ? hierarchy.layerStats[layer + 1].userCount
+                    : 0;
+
+                // Calculate conversion from current layer to next
+                // This represents how many from current layer had someone in their tree convert to next layer
+                const rate = currentLayerUsers > 0
+                    ? (nextLayerConverted / currentLayerUsers * 100).toFixed(1)
+                    : 0;
+
+                labels.push(`第${layer}层→第${layer + 1}层`);
+                conversionRates.push(rate);
+            }
+
+            const ctx = document.getElementById('conversionTrendChart').getContext('2d');
+            charts.conversionTrend = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '转化率 (%)',
+                        data: conversionRates,
+                        backgroundColor: 'rgba(75, 192, 192, 0.8)',
+                        borderColor: 'rgb(75, 192, 192)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `转化率: ${context.parsed.y}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function generateViralNetworkGraph(data, hierarchy) {
+            const nodes = [];
+            const edges = [];
+            const nodeMap = new Map();
+
+            // Layer colors
+            const layerColors = {
+                0: '#667eea',
+                1: '#64b5f6',
+                2: '#81c784',
+                3: '#ffb74d',
+                4: '#e57373'
+            };
+
+            // Create nodes
+            Object.keys(hierarchy.userLayer).forEach(user => {
+                const layer = hierarchy.userLayer[user];
+                const invitedCount = hierarchy.invitedMap[user] ? hierarchy.invitedMap[user].size : 0;
+
+                // Node size based on invitation count (min 10, max 50)
+                const nodeSize = Math.min(10 + invitedCount * 2, 50);
+
+                nodes.push({
+                    id: user,
+                    label: user.slice(-6),
+                    level: layer,
+                    color: {
+                        background: layerColors[layer] || '#cccccc',
+                        border: '#333333'
+                    },
+                    size: nodeSize,
+                    title: `用户: ${user}<br>层级: 第${layer}层<br>邀请人数: ${invitedCount}`,
+                    font: { size: 10 }
+                });
+
+                nodeMap.set(user, { layer, invitedCount });
+            });
+
+            // Create edges
+            data.forEach(row => {
+                const promoter = row['推广者'];
+                const invited = row['被邀请者'];
+
+                if (hierarchy.userLayer[promoter] !== undefined &&
+                    hierarchy.userLayer[invited] !== undefined) {
+                    edges.push({
+                        from: promoter,
+                        to: invited,
+                        arrows: 'to',
+                        color: { color: '#999999', opacity: 0.5 },
+                        smooth: { type: 'cubicBezier' }
+                    });
+                }
+            });
+
+            // Store full network data
+            fullNetworkData = { nodes, edges, nodeMap };
+
+            // Create network with initial filter (layer 3)
+            createNetwork({ nodes, edges }, 3);
+        }
+
+        function createNetwork(data, maxLayer = null) {
+            const container = document.getElementById('viralNetwork');
+
+            // Filter nodes and edges if maxLayer is specified
+            let filteredNodes = data.nodes;
+            let filteredEdges = data.edges;
+
+            if (maxLayer !== null) {
+                const visibleNodeIds = new Set(
+                    data.nodes.filter(n => n.level <= maxLayer).map(n => n.id)
+                );
+                filteredNodes = data.nodes.filter(n => visibleNodeIds.has(n.id));
+                filteredEdges = data.edges.filter(e =>
+                    visibleNodeIds.has(e.from) && visibleNodeIds.has(e.to)
+                );
+            }
+
+            const networkData = {
+                nodes: new vis.DataSet(filteredNodes),
+                edges: new vis.DataSet(filteredEdges)
+            };
+
+            const options = {
+                layout: {
+                    hierarchical: {
+                        enabled: true,
+                        direction: 'UD',
+                        sortMethod: 'directed',
+                        levelSeparation: 150,
+                        nodeSpacing: 100
+                    }
+                },
+                physics: {
+                    enabled: false
+                },
+                interaction: {
+                    navigationButtons: true,
+                    keyboard: true,
+                    hover: true,
+                    zoomView: true,
+                    dragView: true
+                },
+                nodes: {
+                    shape: 'dot',
+                    borderWidth: 2,
+                    shadow: true
+                },
+                edges: {
+                    width: 1,
+                    shadow: false
+                }
+            };
+
+            if (networkInstance) {
+                networkInstance.destroy();
+            }
+
+            networkInstance = new vis.Network(container, networkData, options);
+
+            // Add click event for expansion (future enhancement)
+            networkInstance.on('click', function(params) {
+                if (params.nodes.length > 0) {
+                    const nodeId = params.nodes[0];
+                    console.log('Clicked node:', nodeId);
+                }
+            });
+        }
+
+        function filterNetwork(type) {
+            // Update button states
+            document.querySelectorAll('.network-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            if (!fullNetworkData) return;
+
+            let filteredNodes = fullNetworkData.nodes;
+            let filteredEdges = fullNetworkData.edges;
+
+            switch(type) {
+                case 'layer3':
+                    const layer3Ids = new Set(
+                        fullNetworkData.nodes.filter(n => n.level <= 2).map(n => n.id)
+                    );
+                    filteredNodes = fullNetworkData.nodes.filter(n => layer3Ids.has(n.id));
+                    filteredEdges = fullNetworkData.edges.filter(e =>
+                        layer3Ids.has(e.from) && layer3Ids.has(e.to)
+                    );
+                    break;
+
+                case 'super':
+                    const superIds = new Set(
+                        fullNetworkData.nodes
+                            .filter(n => fullNetworkData.nodeMap.get(n.id).invitedCount > 10)
+                            .map(n => n.id)
+                    );
+                    filteredNodes = fullNetworkData.nodes.filter(n => superIds.has(n.id));
+                    filteredEdges = fullNetworkData.edges.filter(e =>
+                        superIds.has(e.from) && superIds.has(e.to)
+                    );
+                    break;
+
+                case 'full':
+                default:
+                    // Show all
+                    break;
+            }
+
+            createNetwork({ nodes: filteredNodes, edges: filteredEdges });
+        }
+
+        function resetNetwork() {
+            if (fullNetworkData) {
+                createNetwork(fullNetworkData, 2);
+                // Reset button states
+                document.querySelectorAll('.network-btn').forEach((btn, idx) => {
+                    btn.classList.toggle('active', idx === 0);
+                });
+            }
+        }
+
+        function highlightCase(caseType) {
+            if (!hierarchyData || !networkInstance) return;
+
+            // Reset all node colors first
+            const updates = fullNetworkData.nodes.map(node => ({
+                id: node.id,
+                color: node.color
+            }));
+
+            let pathNodes = [];
+
+            // Find typical cases based on type
+            switch(caseType) {
+                case 'deepest':
+                    // Find path with maximum depth
+                    pathNodes = findDeepestPath(hierarchyData);
+                    break;
+                case 'superKOL':
+                    // Find super promoter and their network
+                    pathNodes = findSuperKOLPath(hierarchyData);
+                    break;
+                case 'highConversion':
+                    // Find high conversion chain
+                    pathNodes = findHighConversionPath(hierarchyData);
+                    break;
+            }
+
+            // Highlight the path
+            if (pathNodes.length > 0) {
+                pathNodes.forEach(nodeId => {
+                    const nodeIndex = fullNetworkData.nodes.findIndex(n => n.id === nodeId);
+                    if (nodeIndex >= 0) {
+                        networkInstance.body.data.nodes.update({
+                            id: nodeId,
+                            color: {
+                                background: '#ff6384',
+                                border: '#ff0000'
+                            },
+                            borderWidth: 4
+                        });
+                    }
+                });
+
+                // Focus on the path
+                networkInstance.fit({
+                    nodes: pathNodes,
+                    animation: {
+                        duration: 1000,
+                        easingFunction: 'easeInOutQuad'
+                    }
+                });
+            }
+        }
+
+        function findDeepestPath(hierarchy) {
+            // Find a user at max layer and trace back to layer 0
+            const maxLayerUsers = hierarchy.layerUsers[hierarchy.maxLayer];
+            if (!maxLayerUsers || maxLayerUsers.length === 0) return [];
+
+            const endUser = maxLayerUsers[0];
+            const path = [endUser];
+            let current = endUser;
+
+            while (hierarchy.inviterMap[current]) {
+                current = hierarchy.inviterMap[current];
+                path.unshift(current);
+            }
+
+            return path;
+        }
+
+        function findSuperKOLPath(hierarchy) {
+            // Find user with most invitations at layer 0
+            let maxInvitations = 0;
+            let superKOL = null;
+
+            hierarchy.layerUsers[0].forEach(user => {
+                const count = hierarchy.invitedMap[user] ? hierarchy.invitedMap[user].size : 0;
+                if (count > maxInvitations) {
+                    maxInvitations = count;
+                    superKOL = user;
+                }
+            });
+
+            if (!superKOL) return [];
+
+            // Return the KOL and their direct invitees (first 10)
+            const path = [superKOL];
+            if (hierarchy.invitedMap[superKOL]) {
+                const invitees = Array.from(hierarchy.invitedMap[superKOL]).slice(0, 10);
+                path.push(...invitees);
+            }
+
+            return path;
+        }
+
+        function findHighConversionPath(hierarchy) {
+            // Find a path where multiple levels have promoters
+            // Start from layer 0, find one that has invitees who also became promoters
+            for (const user of hierarchy.layerUsers[0]) {
+                if (hierarchy.invitedMap[user]) {
+                    const invitees = Array.from(hierarchy.invitedMap[user]);
+
+                    // Find an invitee who also invited others
+                    for (const invitee of invitees) {
+                        if (hierarchy.invitedMap[invitee] && hierarchy.invitedMap[invitee].size > 0) {
+                            const path = [user, invitee];
+
+                            // Try to extend one more level
+                            const thirdLevel = Array.from(hierarchy.invitedMap[invitee])[0];
+                            if (thirdLevel) {
+                                path.push(thirdLevel);
+
+                                if (hierarchy.invitedMap[thirdLevel]) {
+                                    const fourthLevel = Array.from(hierarchy.invitedMap[thirdLevel])[0];
+                                    if (fourthLevel) path.push(fourthLevel);
+                                }
+                            }
+
+                            return path;
+                        }
+                    }
+                }
+            }
+
+            return [];
+        }
+    </script>
+</body>
+</html>
